@@ -1,0 +1,10 @@
+[target.x86_64-unknown-uefi]
+rustflags = [
+    "-C", "target-cpu=goldmont",
+    "-C", "target-feature=-sse,-sse2,-sse3,-ssse3,-sse4.1,-sse4.2,-aes,-pclmulqdq,-sha,-avx,-avx2",
+    "-Z", "unstable-options",
+    "-C", "panic=immediate-abort",
+    "-Z", "location-detail=none",
+    "-C", "link-arg=/OPT:REF",
+    "-C", "link-arg=/OPT:ICF",
+]

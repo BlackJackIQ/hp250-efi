@@ -1,0 +1,27 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          targets: x86_64-unknown-uefi
+          components: rust-src
+      - name: Host unit tests (bootcfg + cmdline guards)
+        run: cargo test --lib
+      - name: Build release PE32+ (Goldmont soft-float)
+        run: cargo build --release --target x86_64-unknown-uefi -Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem
+      - name: Audit PE32+ size, SIMD, and zero RuntimeServices
+        run: |
+          EFI=target/x86_64-unknown-uefi/release/hp250g6-bootx64.efi
+          file "$EFI"
+          SZ=$(stat -c%s "$EFI")
+          echo "size=$SZ bytes"
+          test "$SZ" -le 12288
+          BAD_SIMD=$(objdump -d -M intel "$EFI" | grep -Eic '\b(xmm|ymm|zmm|mm[0-7])\b|\b(movaps|movups|movdqa|movdqu|vmov|vpxor|vpadd|vzeroupper)' || true)
+          RT_HITS=$(objdump -d -M intel "$EFI" | grep -E '\[[^]]*\+0x58\]' | grep -Evc '\[(rsp|rbp)\+0x58\]' || true)
+          echo "bad_simd=$BAD_SIMD rt_off58=$RT_HITS"
+          test "$BAD_SIMD" -eq 0
+          test "$RT_HITS" -eq 0
