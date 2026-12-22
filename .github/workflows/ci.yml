@@ -1,5 +1,14 @@
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
@@ -10,12 +19,12 @@ jobs:
           targets: x86_64-unknown-uefi
           components: rust-src
       - name: Host unit tests (bootcfg + cmdline guards)
-        run: cargo test --lib
+        run: cargo test --locked --lib
       - name: Build release PE32+ (Goldmont soft-float)
-        run: cargo build --release --target x86_64-unknown-uefi -Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem
+        run: cargo build --locked --release --target x86_64-unknown-uefi -Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem
       - name: Audit PE32+ size, SIMD, and zero RuntimeServices
         run: |
-          EFI=target/x86_64-unknown-uefi/release/hp250g6-bootx64.efi
+          EFI=target/x86_64-unknown-uefi/release/hp250-bootx64.efi
           file "$EFI"
           SZ=$(stat -c%s "$EFI")
           echo "size=$SZ bytes"

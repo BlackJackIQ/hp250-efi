@@ -1,17 +1,17 @@
 [package]
-name = "hp250g6-efi"
-version = "0.2.0"
+name = "hp250-efi"
+version = "0.3.0"
 edition = "2024"
 description = "Minimal zero-dependency no_std Rust UEFI bootloader for HP 250 G6 (Insyde F.72 safe)"
 license = "MIT"
 publish = false
 
 [lib]
-name = "hp250g6_efi_core"
+name = "hp250_efi_core"
 path = "src/bootcfg.rs"
 
 [[bin]]
-name = "hp250g6-bootx64"
+name = "hp250-bootx64"
 path = "src/main.rs"
 test = false
 

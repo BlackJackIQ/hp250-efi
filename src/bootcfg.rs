@@ -3,7 +3,7 @@
 pub const MAX_PATH_LEN: usize = 256;
 pub const MAX_OPTS_LEN: usize = 1024;
 
-pub const DEFAULT_CFG_PATH: &str = "\\hp250g6-efi.cfg";
+pub const DEFAULT_CFG_PATH: &str = "\\hp250-efi.cfg";
 pub const DEFAULT_KERNEL: &str = "\\vmlinuz-linux-hp250g6-2xz15es";
 pub const DEFAULT_FALLBACK: &str = "\\EFI\\systemd\\systemd-bootx64.efi";
 pub const FALLBACK_BAK: &str = "\\EFI\\BOOT\\BOOTX64.SDBOOT.bak";
@@ -63,7 +63,7 @@ impl BootConfig {
         }
     }
 
-    /// Parse UTF-8 `hp250g6-efi.cfg` (`kernel=...`, `fallback=...`, `options=...`).
+    /// Parse UTF-8 `hp250-efi.cfg` (`kernel=...`, `fallback=...`, `options=...`).
     /// Forward slashes in paths are normalized to UEFI backslashes.
     pub fn parse_with_defaults(text: &str, default_options: &str) -> Self {
         let mut cfg = Self::defaults(default_options);

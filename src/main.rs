@@ -6,7 +6,7 @@ mod uefi_abi;
 use core::ffi::c_void;
 use core::panic::PanicInfo;
 use core::ptr;
-use hp250g6_efi_core::{
+use hp250_efi_core::{
     BootConfig, DEFAULT_CFG_PATH, FALLBACK_BAK, encode_utf16_nul, validate_cmdline,
 };
 use uefi_abi::*;
@@ -17,7 +17,7 @@ const DP_BUF_SIZE: usize = 1024;
 const MAX_CFG_BYTES: usize = 4096;
 
 // Optional build-time backup cmdline (empty in generic CI builds; ESP cfg takes precedence).
-const BAKED_CMDLINE: &str = match option_env!("HP250G6_CMDLINE") {
+const BAKED_CMDLINE: &str = match option_env!("HP250_CMDLINE") {
     Some(s) => s,
     None => "",
 };
@@ -308,7 +308,7 @@ pub extern "efiapi" fn efi_main(image_handle: EfiHandle, st: *mut EfiSystemTable
     let parent_li = match handle_protocol(bs, image_handle, &EFI_LOADED_IMAGE_PROTOCOL_GUID) {
         Ok(p) => p as *const EfiLoadedImageProtocol,
         Err(rc) => {
-            con_print(st, "hp250g6-efi: parent LI err ");
+            con_print(st, "hp250-efi: parent LI err ");
             con_print_hex(st, rc);
             unsafe { let _ = ((*bs).stall)(3_000_000); }
             return rc;
@@ -318,7 +318,7 @@ pub extern "efiapi" fn efi_main(image_handle: EfiHandle, st: *mut EfiSystemTable
     let base_dp = match handle_protocol(bs, dev, &EFI_DEVICE_PATH_PROTOCOL_GUID) {
         Ok(p) => p as *const u8,
         Err(rc) => {
-            con_print(st, "hp250g6-efi: parent DP err ");
+            con_print(st, "hp250-efi: parent DP err ");
             con_print_hex(st, rc);
             unsafe { let _ = ((*bs).stall)(3_000_000); }
             return rc;
@@ -345,29 +345,29 @@ pub extern "efiapi" fn efi_main(image_handle: EfiHandle, st: *mut EfiSystemTable
                 let n = encode_utf16_nul(cfg.options.as_str(), &mut opts_u16);
                 match launch_efi(bs, image_handle, base_dp, cfg.kernel.as_str(), Some(&opts_u16[..n]), con_in) {
                     Ok(err) => {
-                        con_print(st, "hp250g6-efi: kernel err ");
+                        con_print(st, "hp250-efi: kernel err ");
                         con_print_hex(st, err);
                     }
                     Err(()) => {
-                        con_print(st, "hp250g6-efi: fallback -> systemd-boot\r\n");
+                        con_print(st, "hp250-efi: fallback -> systemd-boot\r\n");
                     }
                 }
             }
             Err(why) => {
-                con_print(st, "hp250g6-efi: bad cmdline: ");
+                con_print(st, "hp250-efi: bad cmdline: ");
                 con_print(st, why);
                 con_print(st, "\r\n");
             }
         }
     } else {
-        con_print(st, "hp250g6-efi: fallback -> systemd-boot\r\n");
+        con_print(st, "hp250-efi: fallback -> systemd-boot\r\n");
     }
 
     if let Ok(st1) = launch_efi(bs, image_handle, base_dp, cfg.fallback.as_str(), None, ptr::null_mut()) {
         if st1 == EFI_SUCCESS {
             return EFI_SUCCESS;
         }
-        con_print(st, "hp250g6-efi: sdboot err ");
+        con_print(st, "hp250-efi: sdboot err ");
         con_print_hex(st, st1);
     }
     let st2 = match launch_efi(bs, image_handle, base_dp, FALLBACK_BAK, None, ptr::null_mut()) {
@@ -377,7 +377,7 @@ pub extern "efiapi" fn efi_main(image_handle: EfiHandle, st: *mut EfiSystemTable
     if st2 == EFI_SUCCESS {
         return EFI_SUCCESS;
     }
-    con_print(st, "hp250g6-efi: bak err ");
+    con_print(st, "hp250-efi: bak err ");
     con_print_hex(st, st2);
     unsafe { let _ = ((*bs).stall)(3_000_000); }
     st2
