@@ -1,43 +1,60 @@
-[![hp250-efi: from firmware to kernel in 123 ms](.github/cover.webp)](https://blackjackiq.github.io)
-
 # hp250-efi
 
 A bootloader finds the Linux kernel on disk and starts it. This one does that for the HP 250 G6 in 123 milliseconds and 10.5 KB. Hold Space during start-up and it opens the regular boot menu instead.
 
-[![CI](https://github.com/BlackJackIQ/hp250-efi/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackJackIQ/hp250-efi/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/BlackJackIQ/hp250-efi)](https://github.com/BlackJackIQ/hp250-efi/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+## How it works
 
-## Technical overview
+1. It reads `\hp250-efi.cfg` from the boot partition: which kernel to start and with which options.
+2. It loads the kernel through the firmware and starts it. There is no initramfs.
+3. If you hold Space, S or F8, or if the kernel does not load, it starts `systemd-boot`.
 
-Minimal, zero-dependency `#![no_std]` Rust PE32+ UEFI bootloader (**`10.5 KiB`** / `10752` bytes, `-C target-cpu=goldmont` soft-float) for **HP 250 G6 (`2XZ15ES` / board `832E`, Intel Pentium N4200 Apollo Lake, Insyde BIOS `F.72`)**. Mirrors [`BlackJackIQ/ux581-efi`](https://github.com/BlackJackIQ/ux581-efi). See [CHANGELOG.md](CHANGELOG.md).
+It is written in Rust without any libraries. It never writes firmware settings and never calls the firmware's runtime services, because on this BIOS (Insyde F.72) those calls crash.
 
-## Architecture
-
-- **`src/bootcfg.rs`** — Parses `\hp250-efi.cfg` (`kernel=`, `fallback=`, `options=`), normalizes paths, encodes UTF-16LE, and enforces Insyde `F.72` / `Synaptics TM3320-003` invariants (valid 36-char `root=PARTUUID=`, `efi=noruntime`, `psmouse.synaptics_intertouch=1`, forbids `i8042.noaux` and `initrd=`).
-- **`src/uefi_abi.rs`** — Minimal UEFI 2.10 `x86_64` ABI structs with compile-time `offset_of!` assertions; `RuntimeServices` slot (`+0x58`) is never read.
-- **`src/main.rs`** — Disables the 5-minute BDS watchdog, loads `\hp250-efi.cfg` (freeing the pool buffer immediately), chainloads `\vmlinuz-linux-hp250g6-2xz15es` EFISTUB directly via `DevicePath` `LoadImage`/`StartImage` without initramfs (**`123 ms`** live loader phase), and falls back to `systemd-boot` on `Space`/`s`/`F8` or load error.
-
-## Testing & Building
+## Build and test
 
 ```bash
-unset RUSTFLAGS
 cargo test --locked --lib
 cargo +nightly build --locked --release --target x86_64-unknown-uefi \
   -Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem
 ```
 
-## Hardware Warning
+The second command needs the nightly toolchain with its source: `rustup component add rust-src --toolchain nightly`.
 
-Strictly forbids UEFI `RuntimeServices` calls and NVRAM variable writes to avoid Insyde `F.72` firmware page faults. Keep `systemd-bootx64.efi` intact as fallback before replacing `\EFI\BOOT\BOOTX64.EFI`.
+## Install
 
-## Related Repositories
+Keep `systemd-boot` installed. It is the way back if something goes wrong.
 
-- [`BlackJackIQ/hp250-linux-stack`](https://github.com/BlackJackIQ/hp250-linux-stack) — Installer, `linux-hp250g6-2xz15es` kernel builder, 2-pass PGO `systemd 262.3-3.10`, and `etc-configs/hp250-efi.cfg.example`.
-- [`BlackJackIQ/hp250-rs`](https://github.com/BlackJackIQ/hp250-rs) — Native Goldmont Rust runtime (`hp250-rt`, `hp250-ops`, `hp250-rs`).
-- [`BlackJackIQ/hp250-gnome-shell-51`](https://github.com/BlackJackIQ/hp250-gnome-shell-51) — Four single-screen GNOME Shell 51 ESM extensions.
-- [`BlackJackIQ/ux581-efi`](https://github.com/BlackJackIQ/ux581-efi) — Upstream ASUS UX581GV UEFI bootloader.
+1. Write the config and save it as `/boot/hp250-efi.cfg`. There is a [full example](https://github.com/BlackJackIQ/hp250-linux-stack/blob/main/etc-configs/hp250-efi.cfg.example).
+
+   ```ini
+   kernel=\vmlinuz-linux-hp250g6-2xz15es
+   fallback=\EFI\systemd\systemd-bootx64.efi
+   options=root=PARTUUID=<your root partition> ro rootwait rootfstype=ext4 efi=noruntime psmouse.synaptics_intertouch=1
+   ```
+
+   The kernel needs the drivers for your disk and file system built in, because there is no initramfs to load them from.
+
+2. Put the loader where the firmware looks first:
+
+   ```bash
+   sudo cp target/x86_64-unknown-uefi/release/hp250-bootx64.efi /boot/EFI/BOOT/BOOTX64.EFI
+   ```
+
+To go back, put `systemd-boot` in the same place:
+
+```bash
+sudo cp /boot/EFI/systemd/systemd-bootx64.efi /boot/EFI/BOOT/BOOTX64.EFI
+```
+
+The config is checked for what this model needs, so the loader is not meant for other laptops. Version history is in [CHANGELOG.md](CHANGELOG.md).
+
+## Related
+
+- [hp250-linux-stack](https://github.com/BlackJackIQ/hp250-linux-stack), the installer, kernel and settings
+- [ux581-efi](https://github.com/BlackJackIQ/ux581-efi), a loader without these model checks
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)
+
+Written together with Claude and tested on the laptop itself.
